@@ -1,2 +1,3 @@
-const name: string = 123;
-console.log(name);
+import "dotenv/config";
+
+console.log("PORT:", process.env.PORT);
