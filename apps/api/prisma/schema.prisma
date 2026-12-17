@@ -36,6 +36,8 @@ model Availability {
   instructorId Int
   instructor   User      @relation(fields: [instructorId], references: [id])
   bookings     Booking[]
+
+  @@index([instructorId])
 }
 
 model Booking {
@@ -46,4 +48,6 @@ model Booking {
   student        User          @relation(fields: [studentId], references: [id])
   availabilityId Int
   availability   Availability  @relation(fields: [availabilityId], references: [id])
+
+  @@index([studentId])
 }

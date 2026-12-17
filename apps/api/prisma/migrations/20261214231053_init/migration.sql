@@ -16,6 +16,6 @@ CREATE TABLE "User" (
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 
 
-CREATE UNIQUE INDEX "Booking_availabilityId_confirmed_key"
-ON "Booking" ("availabilityId")
-WHERE status = 'CONFIRMED';
+-- CREATE UNIQUE INDEX "Booking_availabilityId_confirmed_key"
+-- ON "Booking" ("availabilityId")
+-- WHERE status = 'CONFIRMED';
