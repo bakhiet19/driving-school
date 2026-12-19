@@ -1,40 +1,47 @@
-import { PrismaClient, Role } from "@prisma/client";
+import { PrismaClient, Role, BookingStatus } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 async function main() {
-    // تنظيف بترتيب معاكس للاعتماد: الحجوزات أولاً، ثم الأوقات، ثم المستخدمين
-    await prisma.booking.deleteMany();
-    await prisma.availability.deleteMany();
-    await prisma.user.deleteMany();
+    // تصفير الجداول وإعادة الـ ids لـ 1 (حتى تضل الروابط ثابتة)
+    await prisma.$executeRawUnsafe(
+        `TRUNCATE "Booking", "Availability", "User" RESTART IDENTITY CASCADE`
+    );
 
-    const instructor = await prisma.user.create({
-        data: {
-            email: "instructor@test.com",
-            passwordHash: "temp",
-            name: "Instructor",
-            role: Role.INSTRUCTOR,
-        },
+    // المستخدمين: الترتيب بيحدد الـ id (1 إلى 5)
+    await prisma.user.createMany({
+        data: [
+            { email: "admin@test.com", name: "Admin", role: Role.ADMIN, passwordHash: "placeholder" },
+            { email: "student@test.com", name: "Student", role: Role.STUDENT, passwordHash: "placeholder" },
+            { email: "instructor@test.com", name: "Instructor", role: Role.INSTRUCTOR, passwordHash: "placeholder" },
+            { email: "instructor2@test.com", name: "Instructor 2", role: Role.INSTRUCTOR, passwordHash: "placeholder" },
+            { email: "student2@test.com", name: "Student 2", role: Role.STUDENT, passwordHash: "placeholder" },
+        ],
     });
 
-    const student = await prisma.user.create({
-        data: {
-            email: "student@test.com",
-            passwordHash: "temp",
-            name: "Student",
-            role: Role.STUDENT,
-        },
+    // المواعيد: الأوقات بـ UTC (Z)
+    await prisma.availability.createMany({
+        data: [
+            { instructorId: 3, startsAt: new Date("2026-12-22T10:00:00Z"), endsAt: new Date("2026-12-22T11:00:00Z") }, // 1
+            { instructorId: 3, startsAt: new Date("2026-12-22T11:00:00Z"), endsAt: new Date("2026-12-22T12:00:00Z") }, // 2
+            { instructorId: 3, startsAt: new Date("2026-12-23T10:00:00Z"), endsAt: new Date("2026-12-23T11:00:00Z") }, // 3
+            { instructorId: 4, startsAt: new Date("2026-12-22T10:00:00Z"), endsAt: new Date("2026-12-22T11:00:00Z") }, // 4
+            { instructorId: 4, startsAt: new Date("2026-12-23T14:00:00Z"), endsAt: new Date("2026-12-23T15:00:00Z") }, // 5
+            { instructorId: 3, startsAt: new Date("2026-12-29T10:00:00Z"), endsAt: new Date("2026-12-29T11:00:00Z") }, // 6
+        ],
     });
 
-    const availability = await prisma.availability.create({
-        data: {
-            startsAt: new Date("2026-12-20T10:00:00Z"),
-            endsAt: new Date("2026-12-20T11:00:00Z"),
-            instructorId: instructor.id,
-        },
+    // الحجوزات
+    await prisma.booking.createMany({
+        data: [
+            { studentId: 2, availabilityId: 1, status: BookingStatus.CONFIRMED },
+            { studentId: 5, availabilityId: 2, status: BookingStatus.CANCELED },
+            { studentId: 2, availabilityId: 2, status: BookingStatus.CONFIRMED }, // نفس الموعد بعد إلغاء الأول
+            { studentId: 5, availabilityId: 4, status: BookingStatus.CONFIRMED },
+        ],
     });
 
-    console.log({ instructor, student, availability });
+    console.log("Seed done");
 }
 
 main()
