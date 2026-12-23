@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { hashPassword, verifyPassword } from "../lib/password";
 import { HttpError } from "../errors";
-
+import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import { requireAuth } from "../middleware/requireAuth";
 
@@ -53,21 +53,18 @@ authRouter.post("/register", async (req, res) => {
 
     const hashedPassword = await hashPassword(password);
 
-    const user = await prisma.user.create({
-        data: {
-            name,
-            email,
-            passwordHash: hashedPassword
-        },
-        select: {
-            id: true,
-            email: true,
-            name: true,
-            role: true
+    try {
+        const user = await prisma.user.create({
+            data: { name, email, passwordHash: hashedPassword },
+            select: { id: true, email: true, name: true, role: true }
+        });
+        return res.status(201).json(user);
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            throw new HttpError(409, "Email already exists");
         }
-    });
-
-    return res.status(201).json(user);
+        throw error;
+    }
 });
 
 
