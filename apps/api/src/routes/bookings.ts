@@ -140,3 +140,49 @@ bookingsRouter.patch("/:id/cancel", requireAuth, requireRole("STUDENT"), async (
 
     res.json(updated);
 });
+
+
+bookingsRouter.patch("/:id/reschedule", requireAuth, requireRole("STUDENT"), async (req, res) => {
+    const id = Number(req.params.id);
+    const result = createBookingSchema.safeParse(req.body);
+    if (!Number.isInteger(id) || id <= 0 || !result.success) {
+        throw new HttpError(400, "Invalid request data");
+    }
+
+    const booking = await prisma.booking.findFirst({
+        where: { id, studentId: req.user!.userId },
+        include: { availability: true },
+    });
+    if (!booking) throw new HttpError(404, "Booking not found");
+    if (booking.status !== "CONFIRMED") throw new HttpError(409, "Booking is not active");
+    if (booking.availability.startsAt.getTime() - Date.now() < 24 * 60 * 60 * 1000) {
+        throw new HttpError(400, "Too late to reschedule");
+    }
+
+    const slot = await prisma.availability.findUnique({
+        where: { id: result.data.availabilityId },
+    });
+    if (!slot) throw new HttpError(404, "Slot not found");
+    if (slot.id === booking.availability.id) throw new HttpError(400, "Same slot");
+    if (slot.startsAt <= new Date()) throw new HttpError(400, "Slot is in the past");
+
+    try {
+        const newBooking = await prisma.$transaction(async (tx) => {
+            const canceled = await tx.booking.updateMany({
+                where: { id, status: "CONFIRMED" },
+                data: { status: "CANCELED" },
+            });
+            if (canceled.count === 0) throw new HttpError(409, "Booking is not active");
+
+            return tx.booking.create({
+                data: { studentId: req.user!.userId, availabilityId: slot.id, status: "CONFIRMED" },
+            });
+        });
+        res.status(201).json(newBooking);
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            throw new HttpError(409, "Slot already booked");
+        }
+        throw error;
+    }
+});
