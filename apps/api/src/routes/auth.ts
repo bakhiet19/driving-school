@@ -27,6 +27,10 @@ const cookieOptions = {
     sameSite: "lax" as const,
 };
 
+const createBookingSchema = z.object({
+    body: z.object({ availabilityId: z.number().int().positive() })
+})
+
 
 authRouter.post("/register", async (req, res) => {
     const body = registerSchema.safeParse(req.body);
@@ -159,3 +163,5 @@ authRouter.get("/me", requireAuth, async (req, res) => {
     // 2) إذا ما لقيته: ارمي HttpError 401
     // 3) رد بالمستخدم: res.json(user)
 });
+
+
