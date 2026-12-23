@@ -29,21 +29,48 @@ const bookingSelect = {
     },
 };
 
+function visibleTo(userId: number, role: string): Prisma.BookingWhereInput {
+    if (role === "ADMIN") return {};
+    if (role === "INSTRUCTOR") return { availability: { instructorId: userId } };
+    return { studentId: userId };
+}
 
-bookingsRouter.get('/', async (req, res) => {
-    const { status } = await req.query
+
+bookingsRouter.get("/", requireAuth, async (req, res) => {
+    const { status } = req.query;
     if (status !== undefined && !Object.values(BookingStatus).includes(status as BookingStatus)) {
         throw new HttpError(400, "Invalid status");
     }
 
     const bookings = await prisma.booking.findMany({
-        where: status ? { status: status as BookingStatus } : {},
+        where: {
+            ...visibleTo(req.user!.userId, req.user!.role),
+            ...(status ? { status: status as BookingStatus } : {}),
+        },
         select: bookingSelect,
         orderBy: { availability: { startsAt: "asc" } },
     });
 
-    res.json(bookings)
-})
+    res.json(bookings);
+});
+
+bookingsRouter.get("/:id", requireAuth, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new HttpError(400, "Invalid id");
+    }
+
+    const booking = await prisma.booking.findFirst({
+        where: { id, ...visibleTo(req.user!.userId, req.user!.role) },
+        select: bookingSelect,
+    });
+
+    if (!booking) {
+        throw new HttpError(404, "Booking not found");
+    }
+
+    res.json(booking);
+});
 
 bookingsRouter.post("/", requireAuth, requireRole("STUDENT"), async (req, res) => {
     // 1) check the body
