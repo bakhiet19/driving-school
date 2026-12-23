@@ -80,3 +80,36 @@ bookingsRouter.post("/", requireAuth, requireRole("STUDENT"), async (req, res) =
         throw error;
     }
 });
+
+bookingsRouter.patch("/:id/cancel", requireAuth, requireRole("STUDENT"), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new HttpError(400, "Invalid id");
+    }
+
+    const booking = await prisma.booking.findUnique({
+        where: { id },
+        include: { availability: true },
+    });
+
+    // same answer for "missing" and "not yours"
+    if (!booking || booking.studentId !== req.user!.userId) {
+        throw new HttpError(404, "Booking not found");
+    }
+
+    if (booking.status === "CANCELED") {
+        throw new HttpError(409, "Booking already canceled");
+    }
+
+    const msLeft = booking.availability.startsAt.getTime() - Date.now();
+    if (msLeft < 24 * 60 * 60 * 1000) {
+        throw new HttpError(400, "Too late to cancel");
+    }
+
+    const updated = await prisma.booking.update({
+        where: { id },
+        data: { status: "CANCELED" },
+    });
+
+    res.json(updated);
+});
