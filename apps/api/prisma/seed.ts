@@ -1,5 +1,5 @@
 import { PrismaClient, Role, BookingStatus } from "@prisma/client";
-
+import { hashPassword } from "../src/lib/password";
 const prisma = new PrismaClient();
 
 async function main() {
@@ -8,14 +8,16 @@ async function main() {
         `TRUNCATE "Booking", "Availability", "User" RESTART IDENTITY CASCADE`
     );
 
+    const passwordHash = await hashPassword("12345678");
+
     // المستخدمين: الترتيب بيحدد الـ id (1 إلى 5)
     await prisma.user.createMany({
         data: [
-            { email: "admin@test.com", name: "Admin", role: Role.ADMIN, passwordHash: "placeholder" },
-            { email: "student@test.com", name: "Student", role: Role.STUDENT, passwordHash: "placeholder" },
-            { email: "instructor@test.com", name: "Instructor", role: Role.INSTRUCTOR, passwordHash: "placeholder" },
-            { email: "instructor2@test.com", name: "Instructor 2", role: Role.INSTRUCTOR, passwordHash: "placeholder" },
-            { email: "student2@test.com", name: "Student 2", role: Role.STUDENT, passwordHash: "placeholder" },
+            { email: "admin@test.com", name: "Admin", role: Role.ADMIN, passwordHash },
+            { email: "student@test.com", name: "Student", role: Role.STUDENT, passwordHash },
+            { email: "instructor@test.com", name: "Instructor", role: Role.INSTRUCTOR, passwordHash },
+            { email: "instructor2@test.com", name: "Instructor 2", role: Role.INSTRUCTOR, passwordHash },
+            { email: "student2@test.com", name: "Student 2", role: Role.STUDENT, passwordHash },
         ],
     });
 
