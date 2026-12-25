@@ -6,7 +6,7 @@ import { notFound } from "./middleware/notFound";
 import { availabilityRouter } from "./routes/availability";
 import { authRouter } from "./routes/auth";
 import cookieParser from "cookie-parser";
-
+import cors from "cors";
 
 
 const app = express();
@@ -17,6 +17,11 @@ app.get("/health", (req, res) => {
     return res.status(200).json({ status: "ok" });
 });
 
+app.use(cors({
+    origin: "http://localhost:3000",
+    credentials: true
+}));
+
 app.use(cookieParser());
 
 app.use("/instructors", instructorsRouter);
@@ -26,6 +31,8 @@ app.use("/bookings", bookingsRouter);
 app.use("/availability", availabilityRouter);
 
 app.use('/auth', authRouter)
+
+
 
 app.use(notFound);
 
