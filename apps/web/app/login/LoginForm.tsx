@@ -3,6 +3,7 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import Link from 'next/link'
 
 const schema = z.object({
     email: z.email('Bitte gib eine gültige E-Mail ein'),
@@ -39,6 +40,13 @@ export default function LoginForm() {
             <button type="submit" className="w-full rounded-lg bg-indigo-600 py-2 font-semibold text-white hover:bg-indigo-700">
                 Anmelden
             </button>
+
+            <p className="mt-4 text-center text-sm">
+                Noch kein Konto?{' '}
+                <Link href="/register" className="text-indigo-600 hover:underline">
+                    Registrieren
+                </Link>
+            </p>
         </form>
     )
 }
