@@ -1,14 +1,17 @@
 import './globals.css'
+import Navbar from './Navbar'
+
 export const metadata = {
-    title: 'driving school',
+    title: 'Fahrschule',
 }
-
-
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="en" dir="ltr">
-            <body>{children}</body>
+        <html lang="de">
+            <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+                <Navbar />
+                {children}
+            </body>
         </html>
     )
 }
