@@ -96,7 +96,7 @@ bookingsRouter.post("/", requireAuth, requireRole("STUDENT"), async (req, res) =
             data: {
                 studentId: req.user!.userId,
                 availabilityId: slot.id,
-                status: "CONFIRMED",
+                status: "PENDING",
             },
         });
         res.status(201).json(booking);
@@ -124,12 +124,12 @@ bookingsRouter.patch("/:id/cancel", requireAuth, requireRole("STUDENT"), async (
         throw new HttpError(404, "Booking not found");
     }
 
-    if (booking.status === "CANCELED") {
-        throw new HttpError(409, "Booking already canceled");
+    if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") {
+        throw new HttpError(409, "Booking cannot be canceled");
     }
 
     const msLeft = booking.availability.startsAt.getTime() - Date.now();
-    if (msLeft < 24 * 60 * 60 * 1000) {
+    if (booking.status === "CONFIRMED" && msLeft < 24 * 60 * 60 * 1000) {
         throw new HttpError(400, "Too late to cancel");
     }
 
@@ -154,8 +154,11 @@ bookingsRouter.patch("/:id/reschedule", requireAuth, requireRole("STUDENT"), asy
         include: { availability: true },
     });
     if (!booking) throw new HttpError(404, "Booking not found");
-    if (booking.status !== "CONFIRMED") throw new HttpError(409, "Booking is not active");
-    if (booking.availability.startsAt.getTime() - Date.now() < 24 * 60 * 60 * 1000) {
+    if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") {
+        throw new HttpError(409, "Booking is not active");
+    }
+    const msLeft = booking.availability.startsAt.getTime() - Date.now();
+    if (booking.status === "CONFIRMED" && msLeft < 24 * 60 * 60 * 1000) {
         throw new HttpError(400, "Too late to reschedule");
     }
 
@@ -168,14 +171,15 @@ bookingsRouter.patch("/:id/reschedule", requireAuth, requireRole("STUDENT"), asy
 
     try {
         const newBooking = await prisma.$transaction(async (tx) => {
+            // cancel the old one only if its status did not change meanwhile
             const canceled = await tx.booking.updateMany({
-                where: { id, status: "CONFIRMED" },
+                where: { id, status: booking.status },
                 data: { status: "CANCELED" },
             });
             if (canceled.count === 0) throw new HttpError(409, "Booking is not active");
 
             return tx.booking.create({
-                data: { studentId: req.user!.userId, availabilityId: slot.id, status: "CONFIRMED" },
+                data: { studentId: req.user!.userId, availabilityId: slot.id, status: "PENDING" },
             });
         });
         res.status(201).json(newBooking);
@@ -185,4 +189,55 @@ bookingsRouter.patch("/:id/reschedule", requireAuth, requireRole("STUDENT"), asy
         }
         throw error;
     }
+});
+
+
+bookingsRouter.patch("/:id/confirm", requireAuth, requireRole("INSTRUCTOR"), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new HttpError(400, "Invalid id");
+    }
+
+    // only bookings on my own slots
+    const booking = await prisma.booking.findFirst({
+        where: { id, availability: { instructorId: req.user!.userId } },
+        include: { availability: true },
+    });
+    if (!booking) throw new HttpError(404, "Booking not found");
+
+    if (booking.status !== "PENDING") throw new HttpError(409, "Booking is not pending");
+    if (booking.availability.startsAt <= new Date()) throw new HttpError(400, "Slot is in the past");
+
+    // change it only if it is still pending
+    const updated = await prisma.booking.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: "CONFIRMED" },
+    });
+    if (updated.count === 0) throw new HttpError(409, "Booking is not pending");
+
+    res.json({ id, status: "CONFIRMED" });
+});
+
+
+bookingsRouter.patch("/:id/reject", requireAuth, requireRole("INSTRUCTOR"), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new HttpError(400, "Invalid id");
+    }
+
+    // only bookings on my own slots
+    const booking = await prisma.booking.findFirst({
+        where: { id, availability: { instructorId: req.user!.userId } },
+    });
+    if (!booking) throw new HttpError(404, "Booking not found");
+    if (booking.status !== "PENDING") throw new HttpError(409, "Booking is not pending");
+
+    // change it only if it is still pending
+    const updated = await prisma.booking.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: "REJECTED" },
+    });
+    if (updated.count === 0) throw new HttpError(409, "Booking is not pending");
+
+    res.json({ id, status: "REJECTED" });
 });

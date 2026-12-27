@@ -66,7 +66,7 @@ instructorsRouter.get("/:id/availability", async (req, res) => {
             instructorId: id,
             startsAt: { gte: from, lte: to },
             // بس المواعيد اللي ما إلها حجز فعّال
-            bookings: { none: { status: "CONFIRMED" } },
+            bookings: { none: { status: { in: ["PENDING", "CONFIRMED"] } } },
         },
         orderBy: { startsAt: "asc" },
     });
