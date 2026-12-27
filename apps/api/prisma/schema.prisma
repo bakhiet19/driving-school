@@ -44,7 +44,7 @@ model Availability {
 
 model Booking {
   id             Int           @id @default(autoincrement())
-  status         BookingStatus @default(CONFIRMED)
+  status         BookingStatus @default(PENDING)
   createdAt      DateTime      @default(now())
   studentId      Int
   student        User          @relation(fields: [studentId], references: [id])
