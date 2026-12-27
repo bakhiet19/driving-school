@@ -3,6 +3,8 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useRouter } from 'next/navigation'
+import { useRegister } from '../../hooks/useRegister'
 
 const schema = z.object({
     email: z.email('Bitte gib eine gültige E-Mail ein'),
@@ -20,9 +22,13 @@ export default function RegisterForm() {
     const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
         resolver: zodResolver(schema),
     })
+    const router = useRouter()
+    const signUp = useRegister()
 
     function onSubmit(data: FormData) {
-        console.log(data.email)
+        signUp.mutate(data, {
+            onSuccess: () => router.push('/login'),
+        })
     }
 
     return (
@@ -45,9 +51,11 @@ export default function RegisterForm() {
                 {errors.password && <p className="text-sm text-red-600">{errors.password.message}</p>}
             </div>
 
-            <button type="submit" className="w-full rounded-lg bg-indigo-600 py-2 font-semibold text-white hover:bg-indigo-700">
+            {signUp.isError && <p className="text-sm text-red-600">{signUp.error.message}</p>}
+
+            <button type="submit" disabled={signUp.isPending} className="w-full rounded-lg bg-indigo-600 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
                 Registrieren
             </button>
-        </form >
+        </form>
     )
 }
