@@ -1,8 +1,7 @@
+'use client';
 
-const bookings = [
-    { id: 1, instructor: 'Anna Schmidt', startsAt: '2027-01-05T09:00:00Z', status: 'CONFIRMED' },
-    { id: 2, instructor: 'Jonas Weber', startsAt: '2027-01-08T13:00:00Z', status: 'CANCELED' },
-];
+import { useBookings } from '../../hooks/useBookings';
+import { useCancelBooking } from '../../hooks/useCancelBooking';
 
 function formatDate(value: string) {
     return new Date(value).toLocaleString('de-DE', {
@@ -12,14 +11,31 @@ function formatDate(value: string) {
     });
 }
 
-export default function BookingsPage() {
-    const confirmedCount = bookings.filter(
-        (booking) => booking.status === 'CONFIRMED'
-    ).length;
+function CancelButton({ bookingId }: { bookingId: number }) {
+    const cancel = useCancelBooking();
 
-    const canceledCount = bookings.filter(
-        (booking) => booking.status === 'CANCELED'
-    ).length;
+    return (
+        <div className="sm:ml-4 sm:text-right">
+            <button
+                onClick={() => cancel.mutate(bookingId)}
+                disabled={cancel.isPending}
+                className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+            >
+                Stornieren
+            </button>
+            {cancel.isError && <p className="mt-1 text-xs text-red-600">{cancel.error.message}</p>}
+        </div>
+    );
+}
+
+export default function BookingsPage() {
+    const { data: bookings, isPending, isError } = useBookings();
+
+    if (isPending) return <p className="p-10 text-slate-500">Wird geladen...</p>;
+    if (isError) return <p className="p-10 text-red-600">Buchungen konnten nicht geladen werden. Bist du angemeldet?</p>;
+
+    const confirmedCount = bookings.filter((booking) => booking.status === 'CONFIRMED').length;
+    const canceledCount = bookings.filter((booking) => booking.status === 'CANCELED').length;
 
     return (
         <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-8">
@@ -31,11 +47,9 @@ export default function BookingsPage() {
                         <span className="h-2 w-2 rounded-full bg-blue-600" />
                         Mein Bereich
                     </div>
-
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                         Meine Buchungen
                     </h1>
-
                     <p className="mt-3 text-slate-500">
                         Hier findest du alle deine Fahrstunden und deren aktuellen Status.
                     </p>
@@ -44,42 +58,24 @@ export default function BookingsPage() {
                 {/* Statistics */}
                 <div className="mb-8 grid gap-4 sm:grid-cols-3">
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Gesamtbuchungen
-                        </p>
-                        <p className="mt-2 text-3xl font-bold text-slate-900">
-                            {bookings.length}
-                        </p>
+                        <p className="text-sm font-medium text-slate-500">Gesamtbuchungen</p>
+                        <p className="mt-2 text-3xl font-bold text-slate-900">{bookings.length}</p>
                     </div>
-
                     <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-emerald-700">
-                            Bestätigt
-                        </p>
-                        <p className="mt-2 text-3xl font-bold text-emerald-600">
-                            {confirmedCount}
-                        </p>
+                        <p className="text-sm font-medium text-emerald-700">Bestätigt</p>
+                        <p className="mt-2 text-3xl font-bold text-emerald-600">{confirmedCount}</p>
                     </div>
-
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p className="text-sm font-medium text-slate-500">
-                            Storniert
-                        </p>
-                        <p className="mt-2 text-3xl font-bold text-slate-500">
-                            {canceledCount}
-                        </p>
+                        <p className="text-sm font-medium text-slate-500">Storniert</p>
+                        <p className="mt-2 text-3xl font-bold text-slate-500">{canceledCount}</p>
                     </div>
                 </div>
 
                 {/* Bookings List */}
                 <section>
                     <div className="mb-5 flex items-center justify-between">
-                        <h2 className="text-xl font-bold text-slate-900">
-                            Buchungsübersicht
-                        </h2>
-                        <span className="text-sm text-slate-500">
-                            {bookings.length} Einträge
-                        </span>
+                        <h2 className="text-xl font-bold text-slate-900">Buchungsübersicht</h2>
+                        <span className="text-sm text-slate-500">{bookings.length} Einträge</span>
                     </div>
 
                     {bookings.length === 0 ? (
@@ -87,9 +83,7 @@ export default function BookingsPage() {
                             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-2xl">
                                 🚗
                             </div>
-                            <h3 className="text-lg font-semibold text-slate-900">
-                                Noch keine Buchungen
-                            </h3>
+                            <h3 className="text-lg font-semibold text-slate-900">Noch keine Buchungen</h3>
                             <p className="mt-2 text-sm text-slate-500">
                                 Deine gebuchten Fahrstunden werden hier angezeigt.
                             </p>
@@ -98,6 +92,7 @@ export default function BookingsPage() {
                         <div className="space-y-4">
                             {bookings.map((booking) => {
                                 const isConfirmed = booking.status === 'CONFIRMED';
+                                const { instructor, startsAt } = booking.availability;
 
                                 return (
                                     <article
@@ -105,19 +100,17 @@ export default function BookingsPage() {
                                         className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg sm:p-6"
                                     >
                                         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-
                                             {/* Instructor Info */}
                                             <div className="flex items-center gap-4">
                                                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-xl font-bold text-blue-700">
-                                                    {booking.instructor.charAt(0)}
+                                                    {instructor.name.charAt(0)}
                                                 </div>
-
                                                 <div>
                                                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                                                         Fahrlehrer
                                                     </p>
                                                     <h3 className="mt-1 text-lg font-bold text-slate-900">
-                                                        {booking.instructor}
+                                                        {instructor.name}
                                                     </h3>
                                                 </div>
                                             </div>
@@ -128,27 +121,21 @@ export default function BookingsPage() {
                                                     Fahrstunde
                                                 </p>
                                                 <p className="mt-1 text-sm font-medium text-slate-700">
-                                                    {formatDate(booking.startsAt)}
+                                                    {formatDate(startsAt)}
                                                 </p>
                                             </div>
 
                                             {/* Status */}
                                             <div className="flex items-center sm:justify-end">
                                                 <span
-                                                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${isConfirmed
-                                                            ? 'bg-emerald-50 text-emerald-700'
-                                                            : 'bg-slate-100 text-slate-500'
-                                                        }`}
+                                                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${isConfirmed ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
                                                 >
-                                                    <span
-                                                        className={`h-2 w-2 rounded-full ${isConfirmed
-                                                                ? 'bg-emerald-500'
-                                                                : 'bg-slate-400'
-                                                            }`}
-                                                    />
+                                                    <span className={`h-2 w-2 rounded-full ${isConfirmed ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                                                     {isConfirmed ? 'Bestätigt' : 'Storniert'}
                                                 </span>
                                             </div>
+
+                                            {isConfirmed && <CancelButton bookingId={booking.id} />}
                                         </div>
                                     </article>
                                 );

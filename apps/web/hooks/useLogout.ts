@@ -13,6 +13,9 @@ export function useLogout() {
 
     return useMutation({
         mutationFn: logout,
-        onSuccess: () => queryClient.setQueryData(['me'], null),
+        onSuccess: () => {
+            queryClient.removeQueries({ queryKey: ['bookings'] });
+            queryClient.setQueryData(['me'], null);
+        },
     });
 }
