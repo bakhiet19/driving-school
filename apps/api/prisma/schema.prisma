@@ -5,8 +5,10 @@ enum Role {
 }
 
 enum BookingStatus {
-  CONFIRMED
-  CANCELED
+  PENDING // الطالب طلب والأستاذ لسا ما رد
+  CONFIRMED // الأستاذ وافق
+  REJECTED // الأستاذ رفض
+  CANCELED // انلغى الحجز
 }
 
 generator client {
