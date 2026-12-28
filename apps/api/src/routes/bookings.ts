@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma";
 import { requireAuth, requireRole } from "../middleware/requireAuth";
 import z from "zod";
 import { Prisma } from "@prisma/client";
-
+import { requirePasswordChanged } from "../middleware/requirePasswordChanged";
 
 const createBookingSchema = z.object({
     availabilityId: z.number().int().positive(),
@@ -36,7 +36,7 @@ function visibleTo(userId: number, role: string): Prisma.BookingWhereInput {
 }
 
 
-bookingsRouter.get("/", requireAuth, async (req, res) => {
+bookingsRouter.get("/", requireAuth, requirePasswordChanged, async (req, res) => {
     const { status } = req.query;
     if (status !== undefined && !Object.values(BookingStatus).includes(status as BookingStatus)) {
         throw new HttpError(400, "Invalid status");
@@ -54,7 +54,7 @@ bookingsRouter.get("/", requireAuth, async (req, res) => {
     res.json(bookings);
 });
 
-bookingsRouter.get("/:id", requireAuth, async (req, res) => {
+bookingsRouter.get("/:id", requireAuth, requirePasswordChanged, async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
         throw new HttpError(400, "Invalid id");
@@ -72,7 +72,8 @@ bookingsRouter.get("/:id", requireAuth, async (req, res) => {
     res.json(booking);
 });
 
-bookingsRouter.post("/", requireAuth, requireRole("STUDENT"), async (req, res) => {
+bookingsRouter.post("/", requireAuth, requirePasswordChanged, requireRole("STUDENT"), async (req, res) => {
+
     // 1) check the body
     const result = createBookingSchema.safeParse(req.body);
     if (!result.success) {
@@ -108,7 +109,7 @@ bookingsRouter.post("/", requireAuth, requireRole("STUDENT"), async (req, res) =
     }
 });
 
-bookingsRouter.patch("/:id/cancel", requireAuth, requireRole("STUDENT"), async (req, res) => {
+bookingsRouter.patch("/:id/cancel", requireAuth, requirePasswordChanged, requireRole("STUDENT"), async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
         throw new HttpError(400, "Invalid id");
@@ -142,7 +143,8 @@ bookingsRouter.patch("/:id/cancel", requireAuth, requireRole("STUDENT"), async (
 });
 
 
-bookingsRouter.patch("/:id/reschedule", requireAuth, requireRole("STUDENT"), async (req, res) => {
+bookingsRouter.patch("/:id/reschedule", requireAuth, requirePasswordChanged, requireRole("STUDENT"), async (req, res) => {
+
     const id = Number(req.params.id);
     const result = createBookingSchema.safeParse(req.body);
     if (!Number.isInteger(id) || id <= 0 || !result.success) {
@@ -192,7 +194,8 @@ bookingsRouter.patch("/:id/reschedule", requireAuth, requireRole("STUDENT"), asy
 });
 
 
-bookingsRouter.patch("/:id/confirm", requireAuth, requireRole("INSTRUCTOR"), async (req, res) => {
+bookingsRouter.patch("/:id/confirm", requireAuth, requirePasswordChanged, requireRole("INSTRUCTOR"), async (req, res) => {
+
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
         throw new HttpError(400, "Invalid id");
@@ -219,7 +222,7 @@ bookingsRouter.patch("/:id/confirm", requireAuth, requireRole("INSTRUCTOR"), asy
 });
 
 
-bookingsRouter.patch("/:id/reject", requireAuth, requireRole("INSTRUCTOR"), async (req, res) => {
+bookingsRouter.patch("/:id/reject", requireAuth, requirePasswordChanged, requireRole("INSTRUCTOR"), async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
         throw new HttpError(400, "Invalid id");

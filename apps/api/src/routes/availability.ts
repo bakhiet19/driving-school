@@ -3,12 +3,12 @@ import { z } from "zod";
 import { HttpError } from "../errors";
 import { prisma } from "../lib/prisma";
 import { requireAuth, requireRole } from "../middleware/requireAuth";
+import { requirePasswordChanged } from "../middleware/requirePasswordChanged"; // جديد
 
 export const availabilityRouter = Router();
 
 const createAvailabilitySchema = z
     .object({
-        // instructorId: z.number().int().positive(),
         startsAt: z.coerce.date(),
         endsAt: z.coerce.date(),
     })
@@ -17,7 +17,7 @@ const createAvailabilitySchema = z
     });
 
 // POST /availability
-availabilityRouter.post("/", requireAuth, requireRole("INSTRUCTOR"), async (req, res) => {
+availabilityRouter.post("/", requireAuth, requirePasswordChanged, requireRole("INSTRUCTOR"), async (req, res) => {
     const result = createAvailabilitySchema.safeParse(req.body);
     if (!result.success) {
         throw new HttpError(400, result.error.issues[0].message);
@@ -39,4 +39,3 @@ availabilityRouter.post("/", requireAuth, requireRole("INSTRUCTOR"), async (req,
 
     res.status(201).json(slot);
 });
-
