@@ -81,10 +81,11 @@ bookingsRouter.post("/", requireAuth, requirePasswordChanged, requireRole("STUDE
     }
 
     // 2) check the slot
+    // 2) check the slot
     const slot = await prisma.availability.findUnique({
         where: { id: result.data.availabilityId },
     });
-    if (!slot) {
+    if (!slot || slot.deletedAt) {
         throw new HttpError(404, "Slot not found");
     }
     if (slot.startsAt <= new Date()) {
@@ -167,7 +168,7 @@ bookingsRouter.patch("/:id/reschedule", requireAuth, requirePasswordChanged, req
     const slot = await prisma.availability.findUnique({
         where: { id: result.data.availabilityId },
     });
-    if (!slot) throw new HttpError(404, "Slot not found");
+    if (!slot || slot.deletedAt) throw new HttpError(404, "Slot not found");
     if (slot.id === booking.availability.id) throw new HttpError(400, "Same slot");
     if (slot.startsAt <= new Date()) throw new HttpError(400, "Slot is in the past");
 

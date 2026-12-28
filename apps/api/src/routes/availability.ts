@@ -39,3 +39,35 @@ availabilityRouter.post("/", requireAuth, requirePasswordChanged, requireRole("I
 
     res.status(201).json(slot);
 });
+
+
+// DELETE /availability/:id
+availabilityRouter.delete("/:id", requireAuth, requirePasswordChanged, requireRole("INSTRUCTOR"), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new HttpError(400, "Invalid id");
+    }
+
+    // only my own slots, not already deleted
+    const slot = await prisma.availability.findFirst({
+        where: { id, instructorId: req.user!.userId, deletedAt: null },
+    });
+    if (!slot) {
+        throw new HttpError(404, "Slot not found");
+    }
+
+    const activeCount = await prisma.booking.count({
+        where: { availabilityId: id, status: { in: ["PENDING", "CONFIRMED"] } },
+    });
+    if (activeCount > 0) {
+        throw new HttpError(409, "Slot has an active booking");
+    }
+
+    // soft delete
+    await prisma.availability.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+    });
+
+    res.status(204).send();
+});

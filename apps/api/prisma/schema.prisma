@@ -32,10 +32,10 @@ model User {
 }
 
 model Availability {
-  id       Int      @id @default(autoincrement())
-  startsAt DateTime
-  endsAt   DateTime
-
+  id           Int       @id @default(autoincrement())
+  startsAt     DateTime
+  endsAt       DateTime
+  deletedAt    DateTime?
   instructorId Int
   instructor   User      @relation(fields: [instructorId], references: [id])
   bookings     Booking[]
