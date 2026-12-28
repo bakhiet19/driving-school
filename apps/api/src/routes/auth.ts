@@ -21,6 +21,11 @@ const loginSchema = z.object({
     password: z.string().min(1),
 });
 
+const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8).max(72),
+});
+
 const cookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -162,3 +167,44 @@ authRouter.get("/me", requireAuth, async (req, res) => {
 });
 
 
+authRouter.patch("/password", requireAuth, async (req, res) => {
+    const body = changePasswordSchema.safeParse(req.body);
+    if (!body.success) {
+        throw new HttpError(400, "Invalid request data");
+    }
+
+    const { currentPassword, newPassword } = body.data;
+
+    const user = await prisma.user.findUnique({
+        where: { id: req.user!.userId },
+    });
+    if (!user) {
+        throw new HttpError(401, "User not found");
+    }
+
+    const verify = await verifyPassword(currentPassword, user.passwordHash)
+    if (!verify) {
+        throw new HttpError(400, "Current password is incorrect")
+    }
+
+    if (currentPassword === newPassword) {
+        throw new HttpError(400, "New password must be different");
+    }
+
+
+    const newHashPassword = await hashPassword(newPassword)
+
+    await prisma.user.update({
+        where: {
+            id: req.user!.userId
+        },
+        data: {
+            passwordHash: newHashPassword,
+            mustChangePassword: false
+        }
+    })
+    res.status(200).json({
+        message: "Password changed successfully"
+    });
+
+});
