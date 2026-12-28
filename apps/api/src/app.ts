@@ -7,6 +7,7 @@ import { availabilityRouter } from "./routes/availability";
 import { authRouter } from "./routes/auth";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+import { adminRouter } from "./routes/admin";
 
 
 const app = express();
@@ -32,7 +33,7 @@ app.use("/availability", availabilityRouter);
 
 app.use('/auth', authRouter)
 
-
+app.use("/admin", adminRouter)
 
 app.use(notFound);
 
